@@ -29,12 +29,12 @@ class DatEnrolmentSpec extends AnyWordSpec with Matchers {
 
   "DatEnrolment format" should {
     "serialize and deserialize the database schema" in {
-      val dat = randomDat
+      val dat       = randomDat
       val enrolment = DatEnrolment("GB", dat, 2)
 
-      Json.toJson(enrolment) shouldBe Json.obj(
-        "country" -> "GB",
-        "dat" -> dat,
+      Json.toJson(enrolment)                  shouldBe Json.obj(
+        "country"      -> "GB",
+        "dat"          -> dat,
         "attemptCount" -> 2
       )
       Json.toJson(enrolment).as[DatEnrolment] shouldBe enrolment
@@ -42,8 +42,8 @@ class DatEnrolmentSpec extends AnyWordSpec with Matchers {
 
     "reject DATs that do not have a two-letter country code and ten digits" in {
       val invalidEnrolment = Json.obj(
-        "country" -> "GB",
-        "dat" -> randomDat.dropRight(1),
+        "country"      -> "GB",
+        "dat"          -> randomDat.dropRight(1),
         "attemptCount" -> 2
       )
 
