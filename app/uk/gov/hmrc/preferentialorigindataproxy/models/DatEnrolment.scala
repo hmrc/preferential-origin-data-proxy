@@ -21,7 +21,7 @@ import play.api.libs.json.{JsError, JsPath, JsSuccess, Json, JsonValidationError
 final case class DatEnrolment(country: String, dat: String, attemptCount: Int)
 
 object DatEnrolment {
-  private val datPattern = "[A-Z]{2}[0-9]{10}".r
+  private val datPattern = "AC-[A-Z]{2}-[0-9A-HJKMNP-TV-Z]{3}-[0-9A-HJKMNP-TV-Z]{3}".r
   private val baseFormat = Json.format[DatEnrolment]
 
   implicit val format: OFormat[DatEnrolment] = OFormat(

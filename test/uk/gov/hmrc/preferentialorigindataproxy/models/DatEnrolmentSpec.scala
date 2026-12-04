@@ -24,8 +24,13 @@ import scala.util.Random
 
 class DatEnrolmentSpec extends AnyWordSpec with Matchers {
 
+  private val crockfordBase32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
   private def randomDat: String =
-    s"GB${Iterator.fill(10)(Random.nextInt(10)).mkString}"
+    s"AC-GB-$randomSegment-$randomSegment"
+
+  private def randomSegment: String =
+    Iterator.fill(3)(crockfordBase32(Random.nextInt(crockfordBase32.length))).mkString
 
   "DatEnrolment format" should {
     "serialize and deserialize the database schema" in {
@@ -40,10 +45,10 @@ class DatEnrolmentSpec extends AnyWordSpec with Matchers {
       Json.toJson(enrolment).as[DatEnrolment] shouldBe enrolment
     }
 
-    "reject DATs that do not have a two-letter country code and ten digits" in {
+    "reject DATs that do not match the activation code format" in {
       val invalidEnrolment = Json.obj(
         "country"      -> "GB",
-        "dat"          -> randomDat.dropRight(1),
+        "dat"          -> randomDat.replace("-", ""),
         "attemptCount" -> 2
       )
 

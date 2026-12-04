@@ -46,7 +46,7 @@ class DatEnrolmentRepository @Inject() (
             |  "required": ["country", "dat", "attemptCount"],
             |  "properties": {
             |    "country": { "bsonType": "string" },
-            |    "dat": { "bsonType": "string", "pattern": "^[A-Z]{2}[0-9]{10}$" },
+            |    "dat": { "bsonType": "string", "pattern": "^AC-[A-Z]{2}-[0-9A-HJKMNP-TV-Z]{3}-[0-9A-HJKMNP-TV-Z]{3}$" },
             |    "attemptCount": { "bsonType": "int" }
             |  }
             |}""".stripMargin
