@@ -18,7 +18,7 @@ package uk.gov.hmrc.preferentialorigindataproxy.repositories
 
 import org.apache.pekko.Done
 import org.bson.BsonDocument
-import org.mongodb.scala.model.{IndexModel, IndexOptions, Indexes}
+import org.mongodb.scala.model.{Filters, IndexModel, IndexOptions, Indexes}
 import uk.gov.hmrc.mongo.MongoComponent
 import uk.gov.hmrc.mongo.play.json.PlayMongoRepository
 import uk.gov.hmrc.preferentialorigindataproxy.models.DatEnrolment
@@ -69,4 +69,10 @@ class DatEnrolmentRepository @Inject() (
       .map(_ => Done)
 
   override lazy val requiresTtlIndex = false
+
+  def deleteByCountry(country: String): Future[Boolean] =
+    collection
+      .deleteOne(Filters.equal("country", country))
+      .head()
+      .map(_.getDeletedCount > 0)
 }

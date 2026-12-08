@@ -1,3 +1,4 @@
 # microservice specific routes
 
 POST  /dat/:country uk.gov.hmrc.preferentialorigindataproxy.controllers.DatController.create(country: String)
+DELETE /dat/:country uk.gov.hmrc.preferentialorigindataproxy.controllers.DatEnrolmentController.delete(country: String)
