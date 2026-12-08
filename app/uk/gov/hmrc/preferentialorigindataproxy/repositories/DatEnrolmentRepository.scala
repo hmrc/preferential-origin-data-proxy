@@ -16,14 +16,16 @@
 
 package uk.gov.hmrc.preferentialorigindataproxy.repositories
 
+import org.apache.pekko.Done
 import org.bson.BsonDocument
 import org.mongodb.scala.model.{IndexModel, IndexOptions, Indexes}
 import uk.gov.hmrc.mongo.MongoComponent
 import uk.gov.hmrc.mongo.play.json.PlayMongoRepository
 import uk.gov.hmrc.preferentialorigindataproxy.models.DatEnrolment
 
+import java.util.concurrent.TimeUnit
 import javax.inject.{Inject, Singleton}
-import scala.concurrent.ExecutionContext
+import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class DatEnrolmentRepository @Inject() (
@@ -37,21 +39,34 @@ class DatEnrolmentRepository @Inject() (
         IndexModel(
           Indexes.ascending("country"),
           IndexOptions().name("country_unique").unique(true)
+        ),
+        IndexModel(
+          Indexes.ascending("createdAt"),
+          IndexOptions()
+            .name("created_at_ttl")
+            .expireAfter(15L, TimeUnit.DAYS)
         )
       ),
       optSchema = Some(
         BsonDocument.parse(
           """{
             |  "bsonType": "object",
-            |  "required": ["country", "dat", "attemptCount"],
+            |  "required": ["country", "dat", "attemptCount", "createdAt"],
             |  "properties": {
             |    "country": { "bsonType": "string" },
             |    "dat": { "bsonType": "string", "pattern": "^AC-[A-Z]{2}-[0-9A-HJKMNP-TV-Z]{3}-[0-9A-HJKMNP-TV-Z]{3}$" },
-            |    "attemptCount": { "bsonType": "int" }
+            |    "attemptCount": { "bsonType": "int" },
+            |    "createdAt": { "bsonType": "date" }
             |  }
             |}""".stripMargin
         )
       )
     ) {
+  def create(enrolment: DatEnrolment): Future[Done] =
+    collection
+      .insertOne(enrolment)
+      .toFuture()
+      .map(_ => Done)
+
   override lazy val requiresTtlIndex = false
 }

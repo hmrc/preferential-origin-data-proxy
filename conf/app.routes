@@ -1,3 +1,4 @@
 # microservice specific routes
 
 GET   /hello-world   uk.gov.hmrc.preferentialorigindataproxy.controllers.MicroserviceHelloWorldController.helloWorld()
+POST  /dat/:country uk.gov.hmrc.preferentialorigindataproxy.controllers.DatController.create(country: String)

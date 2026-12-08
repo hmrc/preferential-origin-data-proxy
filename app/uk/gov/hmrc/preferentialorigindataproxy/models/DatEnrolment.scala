@@ -17,12 +17,16 @@
 package uk.gov.hmrc.preferentialorigindataproxy.models
 
 import play.api.libs.json.{JsError, JsPath, JsSuccess, Json, JsonValidationError, OFormat, Reads}
+import uk.gov.hmrc.mongo.play.json.formats.MongoJavatimeFormats.Implicits._
 
-final case class DatEnrolment(country: String, dat: String, attemptCount: Int)
+import java.time.Instant
+
+final case class DatEnrolment(country: String, dat: String, attemptCount: Int, createdAt: Instant)
 
 object DatEnrolment {
   private val datPattern = "AC-[A-Z]{2}-[0-9A-HJKMNP-TV-Z]{3}-[0-9A-HJKMNP-TV-Z]{3}".r
-  private val baseFormat = Json.format[DatEnrolment]
+  private val baseFormat =
+    Json.format[DatEnrolment]
 
   implicit val format: OFormat[DatEnrolment] = OFormat(
     Reads { json =>

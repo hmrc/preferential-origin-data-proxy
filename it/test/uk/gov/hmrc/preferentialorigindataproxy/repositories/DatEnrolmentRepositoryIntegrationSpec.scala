@@ -1,0 +1,72 @@
+/*
+ * Copyright 2026 HM Revenue & Customs
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package uk.gov.hmrc.preferentialorigindataproxy.repositories
+
+import com.mongodb.MongoWriteException
+import org.apache.pekko.Done
+import org.mongodb.scala.ObservableFuture
+import org.scalatest.matchers.should.Matchers
+import org.scalatest.wordspec.AnyWordSpec
+import uk.gov.hmrc.mongo.test.DefaultPlayMongoRepositorySupport
+import uk.gov.hmrc.preferentialorigindataproxy.models.{DatEnrolment, DatGenerator}
+
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.TimeUnit
+import scala.concurrent.ExecutionContext.Implicits.global
+
+class DatEnrolmentRepositoryIntegrationSpec
+    extends AnyWordSpec
+    with Matchers
+    with DefaultPlayMongoRepositorySupport[DatEnrolment] {
+
+  override protected val repository: DatEnrolmentRepository =
+    new DatEnrolmentRepository(mongoComponent)
+
+  private val enrolment =
+    DatEnrolment("AE", DatGenerator.generate("AE"), 0, Instant.now().truncatedTo(ChronoUnit.MILLIS))
+
+  "DatEnrolmentRepository" should {
+    "persist created DAT enrolments" in {
+      repository.create(enrolment).futureValue shouldBe Done
+
+      findAll().futureValue shouldBe Seq(enrolment)
+    }
+
+    "enforce one DAT per country" in {
+      repository.create(enrolment).futureValue shouldBe Done
+      val anotherDatForSameCountry = enrolment.copy(dat = DatGenerator.generate("AE"))
+
+      val error = repository.create(anotherDatForSameCountry).failed.futureValue
+
+      error shouldBe a[MongoWriteException]
+    }
+
+    "create a 15 day TTL index on createdAt and a unique index on country" in {
+      val indexes = repository.collection.listIndexes().toFuture().futureValue
+
+      val expiryIndex = indexes.find(_.get("name").exists(_.asString().getValue == "created_at_ttl"))
+      expiryIndex shouldBe defined
+      expiryIndex.get.get("expireAfterSeconds").map(_.asNumber().longValue()) shouldBe Some(TimeUnit.DAYS.toSeconds(15L))
+      expiryIndex.get.get("key").map(_.asDocument().get("createdAt").asNumber().intValue()) shouldBe Some(1)
+
+      val countryIndex = indexes.find(_.get("name").exists(_.asString().getValue == "country_unique"))
+      countryIndex shouldBe defined
+      countryIndex.get.get("unique").map(_.asBoolean().getValue) shouldBe Some(true)
+    }
+  }
+}
