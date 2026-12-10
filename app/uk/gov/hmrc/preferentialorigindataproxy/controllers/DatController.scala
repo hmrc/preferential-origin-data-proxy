@@ -83,3 +83,24 @@ class DatController @Inject() (
           }
       }
     }
+
+  def delete(country: String): Action[AnyContent] =
+    Action.async { _ =>
+      repository
+        .deleteByCountry(country)
+        .map {
+          case true  => Ok
+          case false => NotFound
+        }
+        .recover { case NonFatal(error) =>
+          val reason = Option(error.getMessage).getOrElse("Database request failed")
+          logger.error(s"Failed to delete DAT for country $country: $reason", error)
+          InternalServerError(
+            Json.obj(
+              "code"    -> "INTERNAL_SERVER_ERROR",
+              "message" -> s"Failed to delete DAT for country $country",
+              "reason"  -> reason
+            )
+          )
+        }
+    }
