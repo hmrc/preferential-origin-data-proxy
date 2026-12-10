@@ -20,6 +20,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import play.api.libs.json.Json
 
+import java.time.Instant
 import scala.util.Random
 
 class DatEnrolmentSpec extends AnyWordSpec with Matchers {
@@ -35,12 +36,13 @@ class DatEnrolmentSpec extends AnyWordSpec with Matchers {
   "DatEnrolment format" should {
     "serialize and deserialize the database schema" in {
       val dat       = randomDat
-      val enrolment = DatEnrolment("GB", dat, 2)
+      val enrolment = DatEnrolment("GB", dat, 2, Instant.parse("2026-01-01T00:00:00Z"))
 
       Json.toJson(enrolment)                  shouldBe Json.obj(
         "country"      -> "GB",
         "dat"          -> dat,
-        "attemptCount" -> 2
+        "attemptCount" -> 2,
+        "createdAt"    -> Json.obj("$date" -> Json.obj("$numberLong" -> "1767225600000"))
       )
       Json.toJson(enrolment).as[DatEnrolment] shouldBe enrolment
     }
@@ -49,7 +51,8 @@ class DatEnrolmentSpec extends AnyWordSpec with Matchers {
       val invalidEnrolment = Json.obj(
         "country"      -> "GB",
         "dat"          -> randomDat.replace("-", ""),
-        "attemptCount" -> 2
+        "attemptCount" -> 2,
+        "createdAt"    -> Json.obj("$date" -> Json.obj("$numberLong" -> "1767225600000"))
       )
 
       Json.fromJson[DatEnrolment](invalidEnrolment).isError shouldBe true
