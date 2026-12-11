@@ -40,7 +40,7 @@ class DatEnrolmentRepositoryIntegrationSpec
   private val enrolment =
     DatEnrolment("AE", DatGenerator.generate("AE"), 0, Instant.now().truncatedTo(ChronoUnit.MILLIS))
 
-  "DatEnrolmentRepository" should {
+  "DatEnrolmentRepository create" should {
     "persist created DAT enrolments" in {
       repository.create(enrolment).futureValue shouldBe Done
 
@@ -67,6 +67,45 @@ class DatEnrolmentRepositoryIntegrationSpec
       val countryIndex = indexes.find(_.get("name").exists(_.asString().getValue == "country_unique"))
       countryIndex shouldBe defined
       countryIndex.get.get("unique").map(_.asBoolean().getValue) shouldBe Some(true)
+    }
+
+    "allow a new DAT to be created for a country after its DAT is deleted" in {
+      repository.create(enrolment).futureValue shouldBe Done
+      repository.deleteByCountry("AE").futureValue shouldBe true
+      val replacement = enrolment.copy(dat = DatGenerator.generate("AE"))
+
+      repository.create(replacement).futureValue shouldBe Done
+
+      findAll().futureValue shouldBe Seq(replacement)
+    }
+  }
+
+  "DatEnrolmentRepository delete" should {
+    "delete the DAT for a country and return true" in {
+      repository.create(enrolment).futureValue shouldBe Done
+
+      repository.deleteByCountry("AE").futureValue shouldBe true
+
+      findAll().futureValue shouldBe empty
+    }
+
+    "only delete the DAT for the given country" in {
+      val otherEnrolment =
+        DatEnrolment("GB", DatGenerator.generate("GB"), 0, Instant.now().truncatedTo(ChronoUnit.MILLIS))
+      repository.create(enrolment).futureValue shouldBe Done
+      repository.create(otherEnrolment).futureValue shouldBe Done
+
+      repository.deleteByCountry("AE").futureValue shouldBe true
+
+      findAll().futureValue shouldBe Seq(otherEnrolment)
+    }
+
+    "return false when there is no DAT for the given country" in {
+      repository.create(enrolment).futureValue shouldBe Done
+
+      repository.deleteByCountry("GB").futureValue shouldBe false
+
+      findAll().futureValue shouldBe Seq(enrolment)
     }
   }
 }
