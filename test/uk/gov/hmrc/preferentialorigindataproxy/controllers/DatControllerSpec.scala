@@ -41,7 +41,7 @@ class DatControllerSpec extends AnyWordSpec with Matchers with MockitoSugar {
 
   private val fixedInstant          = Instant.parse("2026-01-01T12:00:00Z")
   private val fixedClock            = Clock.fixed(fixedInstant, ZoneOffset.UTC)
-  private val createRequest               = FakeRequest(POST, "/dat/AE")
+  private val createRequest         = FakeRequest(POST, "/dat/AE")
   private val duplicateKeyErrorCode = 11000
 
   private def createControllerWith(result: Future[Done]): (DatController, DatEnrolmentRepository) = {
