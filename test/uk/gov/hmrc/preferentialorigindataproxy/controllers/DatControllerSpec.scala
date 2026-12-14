@@ -27,9 +27,9 @@ import org.scalatest.wordspec.AnyWordSpec
 import org.scalatestplus.mockito.MockitoSugar
 import play.api.http.Status.{BAD_REQUEST, CONFLICT, INTERNAL_SERVER_ERROR, NOT_FOUND, OK}
 import play.api.libs.json.Json
-import play.api.test.Helpers.{DELETE, PATCH, POST, contentAsJson, defaultAwaitTimeout, status}
+import play.api.test.Helpers.{DELETE, GET, PATCH, POST, contentAsJson, defaultAwaitTimeout, status}
 import play.api.test.{FakeRequest, Helpers}
-import uk.gov.hmrc.preferentialorigindataproxy.models.DatEnrolment
+import uk.gov.hmrc.preferentialorigindataproxy.models.{DatEnrolment, DatGenerator}
 import uk.gov.hmrc.preferentialorigindataproxy.repositories.DatEnrolmentRepository
 
 import java.time.{Clock, Instant, ZoneOffset}
@@ -41,6 +41,7 @@ class DatControllerSpec extends AnyWordSpec with Matchers with MockitoSugar {
 
   private val fixedInstant          = Instant.parse("2026-01-01T12:00:00Z")
   private val fixedClock            = Clock.fixed(fixedInstant, ZoneOffset.UTC)
+  private val getRequest            = FakeRequest(GET, "/dat/AE")
   private val createRequest         = FakeRequest(POST, "/dat/AE")
   private val duplicateKeyErrorCode = 11000
 
@@ -71,6 +72,44 @@ class DatControllerSpec extends AnyWordSpec with Matchers with MockitoSugar {
     when(repository.incrementAttemptCount("AE")).thenReturn(incrementResult)
     when(repository.deleteIfAttemptsExhausted("AE", "AC-AE-ABC-123", 3)).thenReturn(deleteResult)
     (new DatController(Helpers.stubControllerComponents(), repository, fixedClock), repository)
+  }
+
+  private def getControllerWith(result: Future[Option[DatEnrolment]]): DatController = {
+    val repository = mock[DatEnrolmentRepository]
+    when(repository.findByCountry("AE")).thenReturn(result)
+    new DatController(Helpers.stubControllerComponents(), repository, fixedClock)
+  }
+
+  "GET /dat/:country" should {
+    "return the DAT record when it exists" in {
+      val dat       = DatGenerator.generate("AE")
+      val enrolment = DatEnrolment("AE", dat, 2, fixedInstant)
+      val result    = getControllerWith(Future.successful(Some(enrolment))).get("AE")(getRequest)
+
+      status(result)        shouldBe OK
+      contentAsJson(result) shouldBe Json.obj(
+        "country"      -> "AE",
+        "dat"          -> dat,
+        "attemptCount" -> 2
+      )
+    }
+
+    "return 404 when no DAT exists for the country" in {
+      val result = getControllerWith(Future.successful(None)).get("AE")(getRequest)
+
+      status(result) shouldBe NOT_FOUND
+    }
+
+    "return 500 with the database failure reason" in {
+      val result = getControllerWith(Future.failed(new RuntimeException("mongo unavailable"))).get("AE")(getRequest)
+
+      status(result)        shouldBe INTERNAL_SERVER_ERROR
+      contentAsJson(result) shouldBe Json.obj(
+        "code"    -> "INTERNAL_SERVER_ERROR",
+        "message" -> "Failed to retrieve DAT for country AE",
+        "reason"  -> "mongo unavailable"
+      )
+    }
   }
 
   "POST /dat/:country" should {

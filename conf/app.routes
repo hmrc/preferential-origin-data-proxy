@@ -1,5 +1,6 @@
 # microservice specific routes
 
+GET    /dat/:country uk.gov.hmrc.preferentialorigindataproxy.controllers.DatController.get(country: String)
 POST  /dat/:country uk.gov.hmrc.preferentialorigindataproxy.controllers.DatController.create(country: String)
 DELETE /dat/:country uk.gov.hmrc.preferentialorigindataproxy.controllers.DatController.delete(country: String)
 PATCH  /dat/:country uk.gov.hmrc.preferentialorigindataproxy.controllers.DatController.incrementAttemptCount(country: String)
