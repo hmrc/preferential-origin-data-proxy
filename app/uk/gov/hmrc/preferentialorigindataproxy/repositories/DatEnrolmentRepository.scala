@@ -18,7 +18,7 @@ package uk.gov.hmrc.preferentialorigindataproxy.repositories
 
 import org.apache.pekko.Done
 import org.bson.BsonDocument
-import org.mongodb.scala.model.{Filters, IndexModel, IndexOptions, Indexes}
+import org.mongodb.scala.model.{Filters, FindOneAndUpdateOptions, IndexModel, IndexOptions, Indexes, ReturnDocument, Updates}
 import uk.gov.hmrc.mongo.MongoComponent
 import uk.gov.hmrc.mongo.play.json.PlayMongoRepository
 import uk.gov.hmrc.preferentialorigindataproxy.models.DatEnrolment
@@ -73,6 +73,27 @@ class DatEnrolmentRepository @Inject() (
   def deleteByCountry(country: String): Future[Boolean] =
     collection
       .deleteOne(Filters.equal("country", country))
+      .head()
+      .map(_.getDeletedCount > 0)
+
+  def incrementAttemptCount(country: String): Future[Option[DatEnrolment]] =
+    collection
+      .findOneAndUpdate(
+        Filters.equal("country", country),
+        Updates.inc("attemptCount", 1),
+        FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)
+      )
+      .headOption()
+
+  def deleteIfAttemptsExhausted(country: String, dat: String, maxAttempts: Int): Future[Boolean] =
+    collection
+      .deleteOne(
+        Filters.and(
+          Filters.equal("country", country),
+          Filters.equal("dat", dat),
+          Filters.gte("attemptCount", maxAttempts)
+        )
+      )
       .head()
       .map(_.getDeletedCount > 0)
 }
