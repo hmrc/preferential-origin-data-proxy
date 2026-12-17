@@ -39,6 +39,7 @@ class DatController @Inject() (
 
   private val supportedCountries    = Set("SA", "AE", "QA", "OM", "KW", "BH")
   private val duplicateKeyErrorCode = 11000
+  private val maxAttempts           = 3
 
   def create(country: String): Action[AnyContent] =
     Action.async { _ =>
@@ -104,3 +105,33 @@ class DatController @Inject() (
           )
         }
     }
+
+  def incrementAttemptCount(country: String): Action[AnyContent] =
+    Action.async { _ =>
+      repository
+        .incrementAttemptCount(country)
+        .flatMap {
+          case None                                                     => Future.successful(NotFound)
+          case Some(enrolment) if enrolment.attemptCount >= maxAttempts =>
+            logger.info(s"DAT for country $country reached $maxAttempts attempts and will be deleted")
+            repository
+              .deleteIfAttemptsExhausted(enrolment.country, enrolment.dat, maxAttempts)
+              .map(_ => attemptCountResponse(enrolment))
+          case Some(enrolment)                                          =>
+            Future.successful(attemptCountResponse(enrolment))
+        }
+        .recover { case NonFatal(error) =>
+          val reason = Option(error.getMessage).getOrElse("Database request failed")
+          logger.error(s"Failed to increment DAT attempt count for country $country: $reason", error)
+          InternalServerError(
+            Json.obj(
+              "code"    -> "INTERNAL_SERVER_ERROR",
+              "message" -> s"Failed to increment DAT attempt count for country $country",
+              "reason"  -> reason
+            )
+          )
+        }
+    }
+
+  private def attemptCountResponse(enrolment: DatEnrolment) =
+    Ok(Json.obj("country" -> enrolment.country, "attemptCount" -> enrolment.attemptCount))

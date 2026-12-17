@@ -108,4 +108,98 @@ class DatEnrolmentRepositoryIntegrationSpec
       findAll().futureValue shouldBe Seq(enrolment)
     }
   }
+
+  "DatEnrolmentRepository incrementAttemptCount" should {
+    "increment the attempt count and return the updated enrolment" in {
+      repository.create(enrolment).futureValue shouldBe Done
+
+      repository.incrementAttemptCount("AE").futureValue shouldBe Some(enrolment.copy(attemptCount = 1))
+
+      findAll().futureValue shouldBe Seq(enrolment.copy(attemptCount = 1))
+    }
+
+    "accumulate repeated increments" in {
+      repository.create(enrolment).futureValue shouldBe Done
+
+      (1 to 3).foreach { expected =>
+        repository.incrementAttemptCount("AE").futureValue.map(_.attemptCount) shouldBe Some(expected)
+      }
+
+      findAll().futureValue.map(_.attemptCount) shouldBe Seq(3)
+    }
+
+    "return None when there is no DAT for the given country" in {
+      repository.incrementAttemptCount("AE").futureValue shouldBe None
+    }
+
+    "only increment the DAT for the given country" in {
+      val otherEnrolment =
+        DatEnrolment("GB", DatGenerator.generate("GB"), 0, Instant.now().truncatedTo(ChronoUnit.MILLIS))
+      repository.create(enrolment).futureValue shouldBe Done
+      repository.create(otherEnrolment).futureValue shouldBe Done
+
+      repository.incrementAttemptCount("AE").futureValue shouldBe defined
+
+      findAll().futureValue should contain theSameElementsAs Seq(enrolment.copy(attemptCount = 1), otherEnrolment)
+    }
+  }
+
+  "DatEnrolmentRepository deleteIfAttemptsExhausted" should {
+    "delete the DAT and return true when the attempt count has reached the limit" in {
+      repository.create(enrolment.copy(attemptCount = 3)).futureValue shouldBe Done
+
+      repository.deleteIfAttemptsExhausted("AE", enrolment.dat, 3).futureValue shouldBe true
+
+      findAll().futureValue shouldBe empty
+    }
+
+    "delete the DAT when the attempt count is above the limit" in {
+      repository.create(enrolment.copy(attemptCount = 4)).futureValue shouldBe Done
+
+      repository.deleteIfAttemptsExhausted("AE", enrolment.dat, 3).futureValue shouldBe true
+
+      findAll().futureValue shouldBe empty
+    }
+
+    "keep the DAT and return false when the attempt count is below the limit" in {
+      val belowLimit = enrolment.copy(attemptCount = 2)
+      repository.create(belowLimit).futureValue shouldBe Done
+
+      repository.deleteIfAttemptsExhausted("AE", enrolment.dat, 3).futureValue shouldBe false
+
+      findAll().futureValue shouldBe Seq(belowLimit)
+    }
+
+    "keep a replacement DAT for the same country and return false" in {
+      val otherDat    = Iterator.continually(DatGenerator.generate("AE")).find(_ != enrolment.dat).get
+      val replacement = enrolment.copy(dat = otherDat, attemptCount = 3)
+      repository.create(replacement).futureValue shouldBe Done
+
+      repository.deleteIfAttemptsExhausted("AE", enrolment.dat, 3).futureValue shouldBe false
+
+      findAll().futureValue shouldBe Seq(replacement)
+    }
+
+    "only delete the DAT for the given country" in {
+      val otherEnrolment =
+        DatEnrolment("GB", DatGenerator.generate("GB"), 3, Instant.now().truncatedTo(ChronoUnit.MILLIS))
+      repository.create(enrolment.copy(attemptCount = 3)).futureValue shouldBe Done
+      repository.create(otherEnrolment).futureValue shouldBe Done
+
+      repository.deleteIfAttemptsExhausted("AE", enrolment.dat, 3).futureValue shouldBe true
+
+      findAll().futureValue shouldBe Seq(otherEnrolment)
+    }
+
+    "return false when there is no DAT for the given country" in {
+      repository.deleteIfAttemptsExhausted("AE", enrolment.dat, 3).futureValue shouldBe false
+    }
+
+    "be idempotent when called again after the DAT has been deleted" in {
+      repository.create(enrolment.copy(attemptCount = 3)).futureValue shouldBe Done
+
+      repository.deleteIfAttemptsExhausted("AE", enrolment.dat, 3).futureValue shouldBe true
+      repository.deleteIfAttemptsExhausted("AE", enrolment.dat, 3).futureValue shouldBe false
+    }
+  }
 }
