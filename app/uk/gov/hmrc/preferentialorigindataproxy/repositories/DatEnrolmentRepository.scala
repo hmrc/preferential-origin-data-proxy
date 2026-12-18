@@ -53,6 +53,11 @@ class DatEnrolmentRepository @Inject() (
       .toFuture()
       .map(_ => Done)
 
+  def findByCountry(country: String): Future[Option[DatEnrolment]] =
+    collection
+      .find(Filters.equal("country", country))
+      .headOption()
+
   override lazy val requiresTtlIndex = false
 
   def deleteByCountry(country: String): Future[Boolean] =

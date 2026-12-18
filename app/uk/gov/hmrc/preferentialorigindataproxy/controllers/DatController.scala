@@ -41,6 +41,34 @@ class DatController @Inject() (
   private val duplicateKeyErrorCode = 11000
   private val maxAttempts           = 3
 
+  def get(country: String): Action[AnyContent] =
+    Action.async { _ =>
+      repository
+        .findByCountry(country)
+        .map {
+          case Some(enrolment) =>
+            Ok(
+              Json.obj(
+                "country"      -> enrolment.country,
+                "dat"          -> enrolment.dat,
+                "attemptCount" -> enrolment.attemptCount
+              )
+            )
+          case None            => NotFound
+        }
+        .recover { case NonFatal(error) =>
+          val reason = Option(error.getMessage).getOrElse("Database request failed")
+          logger.error(s"Failed to retrieve DAT for country $country: $reason", error)
+          InternalServerError(
+            Json.obj(
+              "code"    -> "INTERNAL_SERVER_ERROR",
+              "message" -> s"Failed to retrieve DAT for country $country",
+              "reason"  -> reason
+            )
+          )
+        }
+    }
+
   def create(country: String): Action[AnyContent] =
     Action.async { _ =>
       if (!supportedCountries.contains(country)) {

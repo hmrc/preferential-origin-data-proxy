@@ -202,4 +202,16 @@ class DatEnrolmentRepositoryIntegrationSpec
       repository.deleteIfAttemptsExhausted("AE", enrolment.dat, 3).futureValue shouldBe false
     }
   }
+
+  "DatEnrolmentRepository find" should {
+    "return the DAT for the requested country" in {
+      repository.create(enrolment).futureValue shouldBe Done
+
+      repository.findByCountry("AE").futureValue shouldBe Some(enrolment)
+    }
+
+    "return None when no DAT exists for the requested country" in {
+      repository.findByCountry("AE").futureValue shouldBe None
+    }
+  }
 }
