@@ -17,7 +17,6 @@
 package uk.gov.hmrc.preferentialorigindataproxy.repositories
 
 import org.apache.pekko.Done
-import org.bson.BsonDocument
 import org.mongodb.scala.model.{Filters, FindOneAndUpdateOptions, IndexModel, IndexOptions, Indexes, ReturnDocument, Updates}
 import uk.gov.hmrc.mongo.MongoComponent
 import uk.gov.hmrc.mongo.play.json.PlayMongoRepository
@@ -45,20 +44,6 @@ class DatEnrolmentRepository @Inject() (
           IndexOptions()
             .name("created_at_ttl")
             .expireAfter(15L, TimeUnit.DAYS)
-        )
-      ),
-      optSchema = Some(
-        BsonDocument.parse(
-          """{
-            |  "bsonType": "object",
-            |  "required": ["country", "dat", "attemptCount", "createdAt"],
-            |  "properties": {
-            |    "country": { "bsonType": "string" },
-            |    "dat": { "bsonType": "string", "pattern": "^AC-[A-Z]{2}-[0-9A-HJKMNP-TV-Z]{3}-[0-9A-HJKMNP-TV-Z]{3}$" },
-            |    "attemptCount": { "bsonType": "int" },
-            |    "createdAt": { "bsonType": "date" }
-            |  }
-            |}""".stripMargin
         )
       )
     ) {
